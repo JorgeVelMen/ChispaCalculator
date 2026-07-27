@@ -1,0 +1,62 @@
+CHISPA · Cálculo mental — paquete PWA (app web instalable y offline)
+====================================================================
+
+Contenido de esta carpeta:
+  index.html            La app (todo el código va dentro).
+  manifest.webmanifest  Datos de la app (nombre, icono, pantalla completa).
+  sw.js                 Service worker: hace que funcione SIN CONEXIÓN.
+  icon-192.png          Icono de la app.
+  icon-512.png          Icono de la app (alta resolución).
+
+IMPORTANTE: para que se pueda "instalar" y funcione offline, hay que servir
+estos archivos por HTTPS (o localhost). Abrir index.html con doble clic
+(file://) NO activa el modo instalable ni el offline (aunque la app sí
+funciona). Por eso: súbela a Vercel/GitHub Pages, o usa un servidor local.
+
+
+-------------------------------------------------------------------
+OPCIÓN A · Subir a VERCEL (gratis, la más cómoda) — 2 minutos
+-------------------------------------------------------------------
+1. Crea una cuenta en https://vercel.com (puedes entrar con tu Google).
+2. En el panel: botón "Add New..." -> "Project" -> pestaña de subida,
+   o usa https://vercel.com/new  y arrastra ESTA CARPETA entera.
+   (Alternativa: "Deploy" arrastrando la carpeta en el área de subida.)
+3. Vercel te dará una URL tipo  https://chispa-xxxx.vercel.app
+4. Abre esa URL en el móvil (Chrome) y verás la opción "Instalar app".
+
+
+-------------------------------------------------------------------
+OPCIÓN B · GitHub Pages (también gratis)
+-------------------------------------------------------------------
+1. Crea un repositorio en GitHub y sube estos archivos.
+2. Settings -> Pages -> Source: rama main, carpeta /root -> Save.
+3. Te dará una URL https://tu-usuario.github.io/tu-repo/
+4. Ábrela en el móvil e instálala.
+
+
+-------------------------------------------------------------------
+OPCIÓN C · Servidor LOCAL (probar en tu red, sin subir nada)
+-------------------------------------------------------------------
+Con Python instalado, en esta carpeta ejecuta:
+    python -m http.server 8000
+Luego abre en el navegador:  http://localhost:8000
+(Para verlo desde el móvil, usa la IP del PC:  http://IP-DEL-PC:8000 ,
+ con el móvil en la misma wifi. El "instalar" pleno requiere HTTPS.)
+
+
+-------------------------------------------------------------------
+INSTALAR EN ANDROID (una vez tengas la URL)
+-------------------------------------------------------------------
+1. Abre la URL en Chrome en el móvil.
+2. Menú (tres puntos) -> "Instalar aplicación" / "Añadir a pantalla de inicio".
+3. Icono propio, pantalla completa y funciona sin conexión.
+
+
+-------------------------------------------------------------------
+CONVERTIRLO EN UN APK REAL (opcional) — con PWABuilder
+-------------------------------------------------------------------
+1. Ve a  https://www.pwabuilder.com
+2. Pega la URL pública de tu app (la de Vercel/GitHub Pages).
+3. Pulsa "Package For Stores" -> Android -> "Download".
+   Te genera un APK/AAB firmado listo para instalar o publicar en Google Play.
+   (No necesitas Android Studio.)
