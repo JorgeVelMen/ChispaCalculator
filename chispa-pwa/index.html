@@ -177,6 +177,14 @@
   .qcard.bad .answer { border-style: solid; border-color: var(--bad); background: var(--bad-soft); color: var(--bad); }
   .correction { font-family: var(--mono); font-size: 15px; font-weight: 700; color: var(--bad); min-height: 20px; }
   .tip { font-size: 12.5px; color: var(--ink-faint); min-height: 16px; max-width: 34ch; line-height: 1.4; }
+  .pauta { display: flex; gap: 7px; justify-content: center; }
+  .pcell { font-family: var(--mono); font-size: 22px; font-weight: 700; min-width: 20px; text-align: center; color: var(--ink-faint); border-bottom: 2px solid var(--line); padding: 0 2px 2px; }
+  .pcell.on { color: var(--accent); border-color: var(--accent); }
+
+  .dirbar { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  .dirlabel { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); flex: 0 0 auto; }
+  .dirseg { flex: 1; padding: 4px; }
+  .dirseg button { font-family: var(--mono); font-size: 13.5px; padding: 8px 0; }
   .flash { animation: shake .35s; }
   @keyframes shake { 0%,100%{transform:none;} 25%{transform:translateX(-7px);} 75%{transform:translateX(7px);} }
 
@@ -297,6 +305,13 @@
       </div>
 
       <div class="card">
+        <div class="toggle-row">
+          <div class="toggle-txt"><b>Pauta en multiplicaciones</b><span>Casillas con el nº de cifras del resultado, para colocar el resultado preliminar (factores de 2+ cifras).</span></div>
+          <button class="switch" id="multAidSwitch" role="switch" aria-checked="true"><i></i></button>
+        </div>
+      </div>
+
+      <div class="card">
         <p class="label">Modo de juego</p>
         <div class="seg two" id="modeSeg">
           <button data-mode="practice" class="sel">Práctica</button>
@@ -350,8 +365,17 @@
       <div class="adapt-note" id="adaptNote"></div>
       <div class="equation tabnums" id="equation"></div>
       <div class="answer empty tabnums" id="answer"></div>
+      <div class="pauta tabnums" id="pauta" style="display:none"></div>
       <div class="correction tabnums" id="correction"></div>
       <div class="tip" id="tip"></div>
+    </div>
+
+    <div class="dirbar">
+      <span class="dirlabel">Escribir</span>
+      <div class="seg two dirseg" id="dirSeg">
+        <button data-dir="r" class="sel">Izq → Der</button>
+        <button data-dir="l">Der → Izq</button>
+      </div>
     </div>
 
     <div class="pad" id="pad">
@@ -496,7 +520,8 @@
     reqLength: 20, length: 20,
     mode: "practice", timedSecs: 8, adaptive: false,
     session: "normal", useTimer: false, useAdapt: false,
-    queue: [], current: null, idx: 0, input: "", locked: false,
+    queue: [], current: null, idx: 0, locked: false,
+    ans: "", neg: false, dir: "r", multAid: true,
     correct: 0, wrong: 0, streak: 0, bestStreak: 0, timeouts: 0, retired: 0,
     startTs: 0, timerId: null, cdRAF: 0, adaptTimer: 0,
     perOp: {}, adaptWin: {}, levelLabel: ""
@@ -709,6 +734,23 @@
     $("#adaptSwitch").setAttribute("aria-checked", state.adaptive ? "true" : "false");
     updateAdaptHint();
   });
+
+  // Dirección de escritura del resultado (izq→der normal, o der→izq empezando por las unidades)
+  function pref(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function setDir(d) {
+    state.dir = d;
+    document.querySelectorAll("#dirSeg button").forEach(b => b.classList.toggle("sel", b.dataset.dir === d));
+    pref("chispa.pref.dir", d);
+    renderAnswer();
+  }
+  $("#dirSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setDir(b.dataset.dir); });
+
+  $("#multAidSwitch").addEventListener("click", () => {
+    state.multAid = !state.multAid;
+    $("#multAidSwitch").setAttribute("aria-checked", state.multAid ? "true" : "false");
+    pref("chispa.pref.multaid", state.multAid ? "1" : "0");
+    renderPauta();
+  });
   function updateModeHint() {
     $("#modehint").textContent = state.mode === "timed"
       ? `Cada operación tiene ${state.timedSecs} s. Si se agota, cuenta como fallo.`
@@ -824,7 +866,7 @@
     }
     state.perOp = { add:{c:0,w:0,t:0}, sub:{c:0,w:0,t:0}, mul:{c:0,w:0,t:0}, div:{c:0,w:0,t:0} };
     state.adaptWin = { add:[], sub:[], mul:[], div:[] };
-    state.idx = 0; state.input = ""; state.locked = false;
+    state.idx = 0; state.ans = ""; state.neg = false; state.locked = false;
     state.correct = 0; state.wrong = 0; state.streak = 0; state.bestStreak = 0; state.timeouts = 0; state.retired = 0;
     $("#adaptNote").classList.remove("show");
     show("game"); startTimer(); renderQuestion();
@@ -837,7 +879,7 @@
     $("#qindex").textContent = `${state.idx + 1} / ${state.length}`;
     $("#equation").innerHTML = `${q.a}<span class="op-c">${q.op}</span>${q.b}<span class="op-c">=</span>`;
     $("#bar").style.width = (state.idx / state.length * 100) + "%";
-    state.input = ""; state.locked = false;
+    state.ans = ""; state.neg = false; state.locked = false;
     const qc = $("#qcard"); qc.classList.remove("good", "bad", "flash");
     $("#correction").textContent = ""; $("#tip").textContent = "";
     renderAnswer();
@@ -847,10 +889,36 @@
 
   function renderAnswer() {
     const el = $("#answer");
-    if (state.input === "" || state.input === "-") {
+    const sign = state.neg ? "-" : "";
+    const caret = '<span class="caret">|</span>';
+    if (state.ans === "") {
       el.classList.add("empty");
-      el.innerHTML = (state.input || "") + '<span class="caret">|</span>';
-    } else { el.classList.remove("empty"); el.textContent = state.input; }
+      el.innerHTML = sign + caret;
+    } else {
+      el.classList.remove("empty");
+      el.innerHTML = state.dir === "l" ? (sign + caret + state.ans) : (sign + state.ans + caret);
+    }
+    renderPauta();
+  }
+
+  // Pauta: casillas con el nº de cifras del resultado (ayuda en multiplicaciones)
+  function renderPauta() {
+    const el = $("#pauta");
+    const q = state.current;
+    const show = state.multAid && q && q.type === "mul" && Math.max(q.a, q.b) >= 10;
+    if (!show) { el.style.display = "none"; el.innerHTML = ""; return; }
+    el.style.display = "flex";
+    const N = String(Math.abs(q.answer)).length;
+    const digits = state.ans.split("");
+    const slots = Math.max(N, digits.length);
+    let cells = "";
+    for (let i = 0; i < slots; i++) {
+      let ch;
+      if (state.dir === "r") { ch = digits[i] !== undefined ? digits[i] : null; }
+      else { const off = slots - digits.length; ch = i >= off ? digits[i - off] : null; }
+      cells += `<span class="pcell${ch !== null ? " on" : ""}">${ch !== null ? ch : "·"}</span>`;
+    }
+    el.innerHTML = cells;
   }
 
   function startCountdown(ms) {
@@ -886,26 +954,31 @@
   function handleKey(k) {
     if (state.locked) return;
     if (k === "ok") return submit();
-    if (k === "del") { state.input = state.input.slice(0, -1); return renderAnswer(); }
-    if (k === "neg") { state.input = state.input.startsWith("-") ? state.input.slice(1) : "-" + state.input; return renderAnswer(); }
-    if (state.input.replace("-", "").length >= 7) return;
-    if (state.input === "0") state.input = "";
-    if (state.input === "-0") state.input = "-";
-    state.input += k; renderAnswer();
+    if (k === "neg") { state.neg = !state.neg; return renderAnswer(); }
+    if (k === "del") {
+      if (state.ans) state.ans = state.dir === "r" ? state.ans.slice(0, -1) : state.ans.slice(1);
+      else if (state.neg) state.neg = false;
+      return renderAnswer();
+    }
+    // dígito
+    if (state.ans.length >= 7) return;
+    if (state.dir === "r") { state.ans = state.ans === "0" ? k : state.ans + k; }
+    else { state.ans = k + state.ans; }
+    renderAnswer();
   }
   document.addEventListener("keydown", e => {
     if (!$("#game").classList.contains("active")) return;
     if (e.key >= "0" && e.key <= "9") handleKey(e.key);
     else if (e.key === "Enter" || e.key === "=") { e.preventDefault(); handleKey("ok"); }
     else if (e.key === "Backspace") { e.preventDefault(); handleKey("del"); }
-    else if (e.key === "-") { if (!state.input.startsWith("-")) { state.input = "-" + state.input; renderAnswer(); } }
+    else if (e.key === "-") handleKey("neg");
   });
 
   function submit() {
-    if (state.input === "" || state.input === "-") { bounce($("#answer")); return; }
+    if (state.ans === "") { bounce($("#answer")); return; }
     state.locked = true; cancelAnimationFrame(state.cdRAF);
     const q = state.current;
-    const val = parseInt(state.input, 10);
+    const val = parseInt((state.neg ? "-" : "") + state.ans, 10);
     const dt = (performance.now() - q._shownTs) / 1000;
     state.perOp[q.type].t += dt;
     const qc = $("#qcard");
@@ -1118,15 +1191,17 @@
   setThemeColor();
 
   // ---- Init --------------------------------------------------------------
+  const pdir = pref("chispa.pref.dir"); if (pdir === "l" || pdir === "r") state.dir = pdir;
+  if (pref("chispa.pref.multaid") === "0") state.multAid = false;
+  document.querySelectorAll("#dirSeg button").forEach(b => b.classList.toggle("sel", b.dataset.dir === state.dir));
+  $("#multAidSwitch").setAttribute("aria-checked", state.multAid ? "true" : "false");
   updateOpHint(); updateModeHint(); updateAdaptHint(); renderDigits(); updateReviewCard();
 })();
 </script>
 
 <script>
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('sw.js').catch(function(){});
-  });
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function(){}); });
 }
 </script>
 </body>

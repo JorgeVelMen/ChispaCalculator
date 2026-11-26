@@ -1,0 +1,23 @@
+CHISPA · cómo actualizar tu app ya publicada (GitHub Pages)
+===========================================================
+
+Esta versión añade:
+- Escribir el resultado en AMBAS direcciones (Izq→Der o Der→Izq, por las
+  unidades). Hay un selector "Escribir" encima del teclado durante la partida.
+- Pauta en multiplicaciones (factores de 2+ cifras): casillas con el nº de
+  cifras del resultado para ir colocando el resultado preliminar. Se puede
+  desactivar en Ajustes ("Pauta en multiplicaciones").
+- sw.js sube a "chispa-v2" para que la copia offline del móvil se renueve.
+
+PASOS (tu repo: jorgevelmen/ChispaCalculator, carpeta chispa-pwa):
+1. Entra en el repositorio en GitHub, abre la carpeta "chispa-pwa".
+2. "Add file" -> "Upload files".
+3. Arrastra los archivos de esta carpeta (index.html, sw.js, manifest.webmanifest,
+   icon-192.png, icon-512.png). Reemplazarán a los antiguos.
+4. "Commit changes".
+5. En el móvil: abre la app (o la URL) con conexión. El service worker v2 se
+   instala y, al reabrir, verás la versión nueva. Si no, cierra y vuelve a abrir
+   una vez con internet.
+
+URL de tu app:
+https://jorgevelmen.github.io/ChispaCalculator/chispa-pwa/
